@@ -1,0 +1,79 @@
+body {
+  background: #f4f7fb;
+  font-family: Arial, Helvetica, sans-serif;
+}
+
+.topbar {
+  background: linear-gradient(135deg, #0d6efd, #0b5ed7);
+}
+
+.main-card,
+.stat-card {
+  border-radius: 18px;
+}
+
+.stat-card .card-body {
+  padding: 22px;
+}
+
+.stat-label {
+  color: #6c757d;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.warning-card {
+  background: #fff8e1;
+}
+
+.warning-card h3 {
+  color: #b26a00;
+}
+
+.table thead th {
+  vertical-align: middle;
+  text-align: center;
+}
+
+.table tbody td {
+  vertical-align: middle;
+}
+
+.badge-stock-low {
+  background: #dc3545;
+  color: white;
+  padding: 6px 10px;
+  border-radius: 999px;
+  font-size: 12px;
+}
+
+.badge-stock-ok {
+  background: #198754;
+  color: white;
+  padding: 6px 10px;
+  border-radius: 999px;
+  font-size: 12px;
+}
+
+.btn-sm {
+  min-width: 72px;
+}
+
+.modal-content {
+  border-radius: 18px;
+}
+
+.form-control,
+.form-select {
+  border-radius: 10px;
+}
+
+h2 {
+  font-weight: 700;
+}
+
+@media (max-width: 768px) {
+  .stat-card .card-body {
+    padding: 18px;
+  }
+}
