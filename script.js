@@ -1,6 +1,3 @@
-// ================================
-// 1. CONFIG FIREBASE
-// ================================
 const firebaseConfig = {
   apiKey: "AIzaSyCbDAlwgfisERS6UEVjiHfx_Iz05z_eSYo",
   authDomain: "crud-mahasiswa-cloud.firebaseapp.com",
@@ -13,12 +10,25 @@ const firebaseConfig = {
 };
 
 firebase.initializeApp(firebaseConfig);
+const auth = firebase.auth();
 const database = firebase.database();
-const barangRef = database.ref("barangGudang");
 
-// ================================
-// 2. ELEMENT
-// ================================
+// AUTH ELEMENTS
+const authSection = document.getElementById("authSection");
+const appSection = document.getElementById("appSection");
+const authMessage = document.getElementById("authMessage");
+const appMessage = document.getElementById("appMessage");
+const userEmail = document.getElementById("userEmail");
+
+const loginPanel = document.getElementById("loginPanel");
+const registerPanel = document.getElementById("registerPanel");
+const showLoginTab = document.getElementById("showLoginTab");
+const showRegisterTab = document.getElementById("showRegisterTab");
+const loginForm = document.getElementById("loginForm");
+const registerForm = document.getElementById("registerForm");
+const logoutBtn = document.getElementById("logoutBtn");
+
+// DASHBOARD ELEMENTS LAMA
 const barangForm = document.getElementById("barangForm");
 const barangTableBody = document.getElementById("barangTableBody");
 const editIdInput = document.getElementById("editId");
@@ -34,12 +44,158 @@ const totalKategoriEl = document.getElementById("totalKategori");
 const stokMenipisEl = document.getElementById("stokMenipis");
 
 let allData = [];
+let currentUser = null;
+let barangRef = null;
 
 // ================================
-// 3. CREATE + UPDATE
+// HELPER
+// ================================
+function showMessage(target, type, text) {
+  target.className = `alert alert-${type}`;
+  target.textContent = text;
+  target.classList.remove("d-none");
+}
+
+function hideMessage(target) {
+  target.classList.add("d-none");
+  target.textContent = "";
+}
+
+function showLoginTabUI() {
+  loginPanel.classList.remove("d-none");
+  registerPanel.classList.add("d-none");
+  showLoginTab.classList.add("active");
+  showRegisterTab.classList.remove("active");
+  hideMessage(authMessage);
+}
+
+function showRegisterTabUI() {
+  registerPanel.classList.remove("d-none");
+  loginPanel.classList.add("d-none");
+  showRegisterTab.classList.add("active");
+  showLoginTab.classList.remove("active");
+  hideMessage(authMessage);
+}
+
+showLoginTab.addEventListener("click", showLoginTabUI);
+showRegisterTab.addEventListener("click", showRegisterTabUI);
+
+// ================================
+// REGISTER
+// ================================
+registerForm.addEventListener("submit", function (e) {
+  e.preventDefault();
+
+  const email = document.getElementById("registerEmail").value.trim();
+  const password = document.getElementById("registerPassword").value.trim();
+
+  auth
+    .createUserWithEmailAndPassword(email, password)
+    .then(() => {
+      showMessage(authMessage, "success", "Register berhasil. Silakan login.");
+      registerForm.reset();
+      auth.signOut();
+      showLoginTabUI();
+    })
+    .catch((error) => {
+      showMessage(authMessage, "danger", "Register gagal: " + error.message);
+    });
+});
+
+// ================================
+// LOGIN
+// ================================
+loginForm.addEventListener("submit", function (e) {
+  e.preventDefault();
+
+  const email = document.getElementById("loginEmail").value.trim();
+  const password = document.getElementById("loginPassword").value.trim();
+
+  auth
+    .signInWithEmailAndPassword(email, password)
+    .then(() => {
+      loginForm.reset();
+    })
+    .catch((error) => {
+      showMessage(authMessage, "danger", "Login gagal: " + error.message);
+    });
+});
+
+// ================================
+// LOGOUT
+// ================================
+logoutBtn.addEventListener("click", function () {
+  auth.signOut().catch((error) => {
+    alert("Logout gagal: " + error.message);
+  });
+});
+
+// ================================
+// AUTH STATE
+// ================================
+auth.onAuthStateChanged(function (user) {
+  currentUser = user;
+
+  if (barangRef) {
+    barangRef.off();
+    barangRef = null;
+  }
+
+  if (user) {
+    authSection.classList.add("d-none");
+    appSection.classList.remove("d-none");
+    userEmail.textContent = user.email;
+    hideMessage(authMessage);
+    initUserDatabase(user.uid);
+  } else {
+    authSection.classList.remove("d-none");
+    appSection.classList.add("d-none");
+    userEmail.textContent = "";
+    allData = [];
+    renderKategoriFilter();
+    renderTable();
+    updateStats();
+    resetForm();
+    hideMessage(appMessage);
+    showLoginTabUI();
+  }
+});
+
+// ================================
+// INIT DATABASE PER USER
+// ================================
+function initUserDatabase(uid) {
+  barangRef = database.ref("barangGudang/" + uid);
+
+  barangRef.on("value", function (snapshot) {
+    const data = snapshot.val();
+    allData = [];
+
+    if (data) {
+      Object.keys(data).forEach((key) => {
+        allData.push({
+          id: key,
+          ...data[key],
+        });
+      });
+    }
+
+    renderKategoriFilter();
+    renderTable();
+    updateStats();
+  });
+}
+
+// ================================
+// CREATE + UPDATE
 // ================================
 barangForm.addEventListener("submit", function (e) {
   e.preventDefault();
+
+  if (!currentUser || !barangRef) {
+    alert("Silakan login terlebih dahulu.");
+    return;
+  }
 
   const kodeBarang = document.getElementById("kodeBarang").value.trim();
   const namaBarang = document.getElementById("namaBarang").value.trim();
@@ -74,51 +230,38 @@ barangForm.addEventListener("submit", function (e) {
     barangRef
       .push(dataBarang)
       .then(() => {
-        alert("Data barang berhasil ditambahkan.");
+        showMessage(appMessage, "success", "Data barang berhasil ditambahkan.");
         resetForm();
         closeModal();
       })
       .catch((error) => {
-        alert("Gagal menambahkan data: " + error.message);
+        showMessage(
+          appMessage,
+          "danger",
+          "Gagal menambahkan data: " + error.message,
+        );
       });
   } else {
     barangRef
       .child(editId)
       .update(dataBarang)
       .then(() => {
-        alert("Data barang berhasil diperbarui.");
+        showMessage(appMessage, "success", "Data barang berhasil diperbarui.");
         resetForm();
         closeModal();
       })
       .catch((error) => {
-        alert("Gagal memperbarui data: " + error.message);
+        showMessage(
+          appMessage,
+          "danger",
+          "Gagal memperbarui data: " + error.message,
+        );
       });
   }
 });
 
 // ================================
-// 4. READ
-// ================================
-barangRef.on("value", function (snapshot) {
-  const data = snapshot.val();
-  allData = [];
-
-  if (data) {
-    Object.keys(data).forEach((key) => {
-      allData.push({
-        id: key,
-        ...data[key],
-      });
-    });
-  }
-
-  renderKategoriFilter();
-  renderTable();
-  updateStats();
-});
-
-// ================================
-// 5. RENDER TABLE
+// READ + RENDER TABLE
 // ================================
 function renderTable() {
   let filteredData = [...allData];
@@ -128,11 +271,21 @@ function renderTable() {
   if (keyword) {
     filteredData = filteredData.filter(
       (item) =>
-        item.kodeBarang.toLowerCase().includes(keyword) ||
-        item.namaBarang.toLowerCase().includes(keyword) ||
-        item.kategori.toLowerCase().includes(keyword) ||
-        item.lokasi.toLowerCase().includes(keyword) ||
-        item.supplier.toLowerCase().includes(keyword),
+        String(item.kodeBarang || "")
+          .toLowerCase()
+          .includes(keyword) ||
+        String(item.namaBarang || "")
+          .toLowerCase()
+          .includes(keyword) ||
+        String(item.kategori || "")
+          .toLowerCase()
+          .includes(keyword) ||
+        String(item.lokasi || "")
+          .toLowerCase()
+          .includes(keyword) ||
+        String(item.supplier || "")
+          .toLowerCase()
+          .includes(keyword),
     );
   }
 
@@ -174,7 +327,7 @@ function renderTable() {
 
   filteredData.forEach((item, index) => {
     const stokBadge =
-      item.stok < 5
+      Number(item.stok) < 5
         ? `<span class="badge-stock-low">Stok Menipis</span>`
         : `<span class="badge-stock-ok">Stok Aman</span>`;
 
@@ -201,7 +354,7 @@ function renderTable() {
 }
 
 // ================================
-// 6. EDIT
+// EDIT
 // ================================
 function editData(id) {
   const item = allData.find((data) => data.id === id);
@@ -223,9 +376,14 @@ function editData(id) {
 }
 
 // ================================
-// 7. DELETE
+// DELETE
 // ================================
 function deleteData(id) {
+  if (!barangRef) {
+    alert("Silakan login terlebih dahulu.");
+    return;
+  }
+
   const konfirmasi = confirm("Yakin ingin menghapus data barang ini?");
   if (!konfirmasi) return;
 
@@ -233,15 +391,19 @@ function deleteData(id) {
     .child(id)
     .remove()
     .then(() => {
-      alert("Data barang berhasil dihapus.");
+      showMessage(appMessage, "success", "Data barang berhasil dihapus.");
     })
     .catch((error) => {
-      alert("Gagal menghapus data: " + error.message);
+      showMessage(
+        appMessage,
+        "danger",
+        "Gagal menghapus data: " + error.message,
+      );
     });
 }
 
 // ================================
-// 8. RESET FORM
+// RESET FORM
 // ================================
 function resetForm() {
   barangForm.reset();
@@ -250,30 +412,31 @@ function resetForm() {
   saveBtn.textContent = "Simpan Barang";
 }
 
-// ================================
-// 9. PREPARE ADD FORM
-// ================================
 function prepareAddForm() {
   resetForm();
 }
 
-// ================================
-// 10. CLOSE MODAL
-// ================================
 function closeModal() {
   const modalElement = document.getElementById("barangModal");
-  const modalInstance = bootstrap.Modal.getInstance(modalElement);
-  if (modalInstance) {
-    modalInstance.hide();
-  }
+  const modalInstance =
+    bootstrap.Modal.getInstance(modalElement) ||
+    new bootstrap.Modal(modalElement);
+  modalInstance.hide();
+
+  document.querySelectorAll(".modal-backdrop").forEach((el) => el.remove());
+  document.body.classList.remove("modal-open");
+  document.body.style.removeProperty("padding-right");
 }
 
 // ================================
-// 11. STATS
+// STATS
 // ================================
 function updateStats() {
   const totalBarang = allData.length;
-  const totalStok = allData.reduce((sum, item) => sum + Number(item.stok), 0);
+  const totalStok = allData.reduce(
+    (sum, item) => sum + Number(item.stok || 0),
+    0,
+  );
   const kategoriSet = new Set(allData.map((item) => item.kategori));
   const stokMenipis = allData.filter((item) => Number(item.stok) < 5).length;
 
@@ -283,9 +446,6 @@ function updateStats() {
   stokMenipisEl.textContent = stokMenipis;
 }
 
-// ================================
-// 12. FILTER KATEGORI
-// ================================
 function renderKategoriFilter() {
   const currentValue = filterKategori.value;
   const kategoriSet = [...new Set(allData.map((item) => item.kategori))];
@@ -298,9 +458,6 @@ function renderKategoriFilter() {
   filterKategori.value = currentValue;
 }
 
-// ================================
-// 13. EVENT SEARCH / SORT / FILTER
-// ================================
 searchInput.addEventListener("input", renderTable);
 sortBy.addEventListener("change", renderTable);
 filterKategori.addEventListener("change", renderTable);
